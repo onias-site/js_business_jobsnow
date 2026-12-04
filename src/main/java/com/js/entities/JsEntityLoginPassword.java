@@ -1,6 +1,11 @@
 package com.js.entities;
 
+import java.util.List;
+
 import com.ccp.decorators.CcpJsonFieldName;
+import com.ccp.especifications.db.bulk.CcpBulkItem;
+import com.jn.entities.JnEntityForeignEntity;
+import com.jn.entities.JnForeignEntityNames;
 import com.ccp.especifications.db.utils.entity.CcpEntity;
 import com.ccp.especifications.db.utils.entity.decorators.annotations.CcpEntityCache;
 import com.ccp.especifications.db.utils.entity.decorators.annotations.CcpEntityFieldsTransformer;
@@ -70,5 +75,15 @@ public class JsEntityLoginPassword implements CcpEntityConfigurator {
 		@CcpJsonCopyFieldValidationsFrom(JnJsonCommonsFields.class)
 		password
 		;
+	}
+
+	/**
+	 * Seeds the name of this entity in {@code jn_foreign_entity} (since 2026-12-03): the command {@code /receiveMessages}
+	 * of the user bot (vis) checks whether the user has a password without importing js.
+	 * @return the seed records
+	 */
+	public List<CcpBulkItem> getFirstRecordsToInsert() {
+		List<CcpBulkItem> seeds = JnEntityForeignEntity.getSeeds(JnForeignEntityNames.loginPassword, JsEntityLoginPassword.class);
+		return seeds;
 	}
 }
