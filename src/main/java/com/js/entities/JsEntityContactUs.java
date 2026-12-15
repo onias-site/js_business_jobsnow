@@ -31,6 +31,7 @@ import com.jn.business.messages.JnInstantMessageType;
 import com.jn.business.messages.JnMessageType;
 import com.jn.db.bulk.JnExecuteBulkOperation;
 import com.jn.entities.JnEntityCommandNotAllowedToUser;
+import com.jn.entities.JnEntityDataExclusionRequestPending;
 import com.jn.entities.JnEntityEmailParametersToSend;
 import com.jn.entities.JnEntityEmailTemplateMessage;
 import com.jn.entities.JnEntityInstantMessengerParametersToSend;
@@ -54,6 +55,7 @@ import com.jn.utils.JnLanguage;
 import com.js.business.bots.contact.us.JsSupportContactUsBotConfiguration;
 import com.js.business.bots.contact.us.ignored.JsSupportIgnoredContactUsBotConfiguration;
 import com.js.business.privacy.JsPrivacyPolicyMessages;
+import com.js.business.data.exclusion.JsBusinessDeleteTheDataOfTheEmailFromJs;
 import com.js.business.contact.us.JsBusinessDiscardContactUsOfIgnoredUser;
 import com.js.json.fields.validation.JsContactUsTypes;
 import com.js.messages.JsContactUsMessageFields;
@@ -129,7 +131,8 @@ public class JsEntityContactUs implements CcpEntityConfigurator {
 	 * Seeds the notices of a saved ticket (the e-mail to the user, the command to the support bot operator and their
 	 * sending parameters), the e-mail of the answer, the label of each {@link JsContactUsTypes} in Portuguese and English,
 	 * the commands {@code /answerContactUs} and {@code /ignoredContactUs} of the support bot, and the subscriber of the
-	 * ignoring of a user, which discards their open tickets, and the privacy policy in Portuguese and English.
+	 * ignoring of a user, which discards their open tickets, the privacy policy in Portuguese and English, and the subscriber
+	 * of the exclusion of the data of an e-mail, which deletes it from the entities of js.
 	 * @return the seed records
 	 */
 	public List<CcpBulkItem> getFirstRecordsToInsert() {
@@ -220,6 +223,10 @@ public class JsEntityContactUs implements CcpEntityConfigurator {
 		// the privacy policy, public as the contact us: the page the footer of every e-mail links to
 		List<CcpBulkItem> privacyPolicyItems = JsPrivacyPolicyMessages.getSeeds();
 		firstRecords.addAll(privacyPolicyItems);
+
+		// the exclusion of the data of an e-mail, asked from the page of the privacy policy (since 2026-12-14)
+		List<CcpBulkItem> dataExclusionSubscription = JnEntityWriteEventSubscribers.getSeeds(JnEntityDataExclusionRequestPending.ENTITY, CcpEntityDecoratorOperationType.delete, JsBusinessDeleteTheDataOfTheEmailFromJs.class);
+		firstRecords.addAll(dataExclusionSubscription);
 
 		// the charts of js in the screen Curiosities, read by JnBusinessGetGrouperCharts
 		List<CcpBulkItem> curiositiesProviders = JnEntityGrouperChartsProviders.getSeeds(JnGrouperChartsScreens.curiosities, JsBusinessCuriositiesCharts.class);
