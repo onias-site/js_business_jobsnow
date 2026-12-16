@@ -8,7 +8,6 @@ import com.ccp.especifications.db.utils.entity.CcpEntityOperationType;
 import com.ccp.json.fields.validation.CcpJsonCommonsFields;
 import com.ccp.json.validations.fields.annotations.CcpJsonCopyFieldValidationsFrom;
 import com.ccp.json.validations.fields.annotations.CcpJsonFieldValidatorRequired;
-import com.ccp.json.validations.fields.annotations.type.CcpJsonFieldTypeString;
 import com.js.entities.JsEntityLoginPassword;
 import com.js.entities.JsEntityLoginSessionConflict;
 import com.js.entities.JsEntityLoginSessionTokenAttempts;
@@ -20,7 +19,8 @@ import com.jn.utils.JnDeleteKeysFromCache;
 import com.jn.utils.JnSystemProperties;
 
 /**
- * Validates the session: the {@code sessionToken} must be present (401), match an open session (401) and be the current
+ * Validates the session: the {@code sessionToken} must be present and have 8 characters (401; 422 until 2026-12-16, by
+ * the validation of the input), match an open session (401) and be the current
  * session of the e-mail (401, see {@code JsBusinessCheckCurrentSession}). Every token of no session at all counts one
  * attempt; the third one deletes (locks) the password through the queue of {@code JsEntityLoginPassword} (since
  * 2026-11-21, so that the API of vis, without bulk, can lock it), and a valid one resets the counter. A session replaced by a
@@ -33,9 +33,11 @@ public class JsBusinessValidateLogin implements CcpBusiness {
 
 	/** Input fields. */
 	enum JsonFieldNames implements CcpJsonFieldName{
-		/** The {@code sessionToken} field: text, required. */
-		@CcpJsonFieldTypeString(exactLength = 8)
-		@CcpJsonFieldValidatorRequired
+		/**
+		 * The {@code sessionToken} field: text. Neither required nor of a fixed length here (since 2026-12-16): a request
+		 * without it, or with one of another length, has no session and is refused by {@code apply} with 401, not by the
+		 * validation of the input with 422 (an empty text included, so the field has no type validation).
+		 */
 		sessionToken,
 
 		/** The {@code email} field: validated as in {@code JnJsonCommonsFields}, required. */
@@ -46,6 +48,9 @@ public class JsBusinessValidateLogin implements CcpBusiness {
 		/** A field never present, used to return no field at the end of the checks. */
 		inexistentField
 	}
+
+	/** The length of every session token. */
+	private static final int SESSION_TOKEN_LENGTH = 8;
 
 	/** The single instance: the business keeps no state. */
 	public static final JsBusinessValidateLogin INSTANCE = new JsBusinessValidateLogin();
@@ -63,6 +68,14 @@ public class JsBusinessValidateLogin implements CcpBusiness {
 		CcpBusiness throwMissingSessionToken = JsProcessStatusExecuteLogin.missingSessionToken.flowDisturb();
 
 		json.whenFieldsAreNotFound(throwMissingSessionToken, CcpJsonCommonsFields.sessionToken);
+
+		// a token of another length (an empty header included) is of no session: 401, without counting an attempt
+		String sessionToken = json.getAsString(CcpJsonCommonsFields.sessionToken);
+		boolean malformedToken = sessionToken.length() != SESSION_TOKEN_LENGTH;
+
+		if(malformedToken) {
+			return JsProcessStatusExecuteLogin.missingSessionToken.throwException(json);
+		}
 
 		CcpJsonRepresentation duplicateValueFromField = json.duplicateValueFromField(CcpJsonCommonsFields.sessionToken, JsEntityLoginSessionValidation.Fields.token);
 
